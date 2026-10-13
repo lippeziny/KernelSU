@@ -806,19 +806,27 @@ static int ksu_selinux_hide_enable()
     pr_info("selinux_hide: context_write: 0x%lx [%pSb]\n", (unsigned long)*context_write, *context_write);
     // Keep backup once hooks may run, including failed enable attempts
     ksu_selinux_hide_keep_backup = true;
+    if (!static_branch_unlikely(&ksu_rkp_key))
+        callthru_context_write = READ_ONCE(orig_context_write) ?: *context_write;
     ret = hook_selinux_write(context_write, &orig_context_write, my_write_context);
     if (ret) {
         pr_err("selinux_hide: init: patch_text context_write err: %d\n", ret);
         goto unhook;
     }
+    if (static_branch_unlikely(&ksu_rkp_key))
+        callthru_context_write = (write_op_fn)ksu_rkp_get_stub(orig_context_write);
 
     access_write = &selinux_write_op[SEL_ACCESS];
     pr_info("selinux_hide: access_write: 0x%lx [%pSb]\n", (unsigned long)*access_write, *access_write);
+    if (!static_branch_unlikely(&ksu_rkp_key))
+        callthru_access_write = READ_ONCE(orig_access_write) ?: *access_write;
     ret = hook_selinux_write(access_write, &orig_access_write, my_write_access);
     if (ret) {
         pr_err("selinux_hide: init: patch_text access_write err: %d\n", ret);
         goto unhook;
     }
+    if (static_branch_unlikely(&ksu_rkp_key))
+        callthru_access_write = (write_op_fn)ksu_rkp_get_stub(orig_access_write);
 
     if (!sel_read_sidtab_hash_stats_slot) {
         struct file_operations *stats_ops = find_kernel_symbol_exact("sel_sidtab_hash_stats_ops");
@@ -849,22 +857,14 @@ static int ksu_selinux_hide_enable()
         pr_err("selinux_hide: init: selinux_setprocattr_hook err: %d\n", ret);
         goto unhook;
     }
+    callthru_setprocattr = static_branch_unlikely(&ksu_rkp_key) ?
+                               (setprocattr_fn)ksu_rkp_get_stub(selinux_setprocattr_hook.original) :
+                               (setprocattr_fn)selinux_setprocattr_hook.original;
 
     ret = ksu_lsm_hook(&selinux_inode_setxattr_hook);
     if (ret) {
-        pr_err("selinux_hide: init: selinux_inode_setxattr_hook err: %d
-", ret);
+        pr_err("selinux_hide: init: selinux_inode_setxattr_hook err: %d\n", ret);
         goto unhook;
-    }
-
-    if (static_branch_unlikely(&ksu_rkp_key)) {
-        callthru_context_write = (write_op_fn)ksu_rkp_get_stub(orig_context_write);
-        callthru_access_write = (write_op_fn)ksu_rkp_get_stub(orig_access_write);
-        callthru_setprocattr = (setprocattr_fn)ksu_rkp_get_stub(selinux_setprocattr_hook.original);
-    } else {
-        callthru_context_write = orig_context_write;
-        callthru_access_write = orig_access_write;
-        callthru_setprocattr = (setprocattr_fn)selinux_setprocattr_hook.original;
     }
 
     return 0;
