@@ -186,8 +186,8 @@ KSU_PACKAGE_NAME ?= me.weishu.kernelsu
 else
 KSU_PACKAGE_NAME ?= me.weishu.kernelsu.pr
 endif
-KSU_EXPECTED_SIZE ?= 0x30c
-KSU_EXPECTED_HASH ?= 14296df529682e1ada0a4a37f2cab5751f0951706051435394d597168f45dd8b
+KSU_EXPECTED_SIZE ?= 0x02e4
+KSU_EXPECTED_HASH ?= 117e892b176d85ba1789089243087cad3b1640d425b07a8cf2583860da05c54d
 
 $(info -- KernelSU Manager package name: $(KSU_PACKAGE_NAME))
 $(info -- KernelSU Manager signature size: $(KSU_EXPECTED_SIZE))
