@@ -986,7 +986,6 @@ static void hook_selinux_status_open()
         }
         sel_open_handle_status_slot = &ops->open;
     }
-    orig_sel_open_handle_status = READ_ONCE(*sel_open_handle_status_slot);
     sel_open_handle_status_fn new_fn = my_sel_open_handle_status;
     bool saved_orig = !READ_ONCE(orig_sel_open_handle_status);
     if (saved_orig)
