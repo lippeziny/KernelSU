@@ -8,6 +8,7 @@
 #include "infra/symbol_resolver.h"
 #include "../patch_memory.h"
 #include "arch.h"
+#include "compat/jailbreak.h"
 #include "klog.h" // IWYU pragma: keep
 
 syscall_fn_t *ksu_syscall_table = NULL;
@@ -83,6 +84,12 @@ void ksu_syscall_table_hook(int nr, syscall_fn_t fn, syscall_fn_t *old)
     }
 
     patch_syscall_table(nr, fn);
+
+    if (old && static_branch_unlikely(&ksu_rkp_key)) {
+        void *stub = ksu_rkp_get_stub(orig);
+        if (stub)
+            *old = stub;
+    }
 
     mutex_unlock(&hooked_entries_lock);
 }

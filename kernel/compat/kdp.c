@@ -149,6 +149,7 @@ int ksu_commit_creds(struct cred *cred)
     }
 
     wait_for_completion(&cw.completion);
+    flush_work(&cw.work);
     put_task_struct(cw.target);
     return cw.result;
 }

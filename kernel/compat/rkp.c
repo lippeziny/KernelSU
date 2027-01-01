@@ -107,6 +107,18 @@ static struct ksu_branch_site *ksu_find_site(void *fn)
     return NULL;
 }
 
+static int ksu_restore_site(struct ksu_branch_site *site)
+{
+    void *patch_addr = (u8 *)site->fn_addr + site->preamble_skip * 4;
+
+    if (site->insn_at_fn0) {
+        void *addrs[2] = { site->fn_addr, patch_addr };
+        u32 insns[2] = { site->insn_at_fn0, site->insn_at_patch };
+        return aarch64_insn_patch_text(addrs, insns, 2);
+    }
+    return aarch64_insn_patch_text(&patch_addr, &site->insn_at_patch, 1);
+}
+
 int ksu_rkp_branch_patch(void *dst, void *src)
 {
     void *current_fn, *new_fn;
@@ -122,23 +134,11 @@ int ksu_rkp_branch_patch(void *dst, void *src)
 
     site = ksu_find_site(current_fn);
     if (site) {
-        /* Restore branch site: displaced instruction first, then fn+0 if replaced. */
-        void *restore_addr = (u8 *)current_fn + site->preamble_skip * 4;
-        insn_at_patch = site->insn_at_patch;
-        ret = aarch64_insn_patch_text(&restore_addr, &insn_at_patch, 1);
+        ret = ksu_restore_site(site);
         if (ret) {
             mutex_unlock(&ksu_site_lock);
             pr_err("ksu: branch site restore failed at %pS: %d\n", current_fn, ret);
             return ret;
-        }
-        if (site->insn_at_fn0) {
-            u32 insn_fn0 = site->insn_at_fn0;
-            ret = aarch64_insn_patch_text(&current_fn, &insn_fn0, 1);
-            if (ret) {
-                mutex_unlock(&ksu_site_lock);
-                pr_err("ksu: branch site fn+0 restore failed at %pS: %d\n", current_fn, ret);
-                return ret;
-            }
         }
         *site = ksu_sites[--ksu_site_count];
         pr_info("ksu: branch site removed at %pS\n", current_fn);
@@ -267,12 +267,22 @@ int ksu_rkp_branch_patch(void *dst, void *src)
 
 void ksu_rkp_branch_exit(void)
 {
+    int i, ret;
+
+    mutex_lock(&ksu_site_lock);
+    for (i = ksu_site_count - 1; i >= 0; i--) {
+        ret = ksu_restore_site(&ksu_sites[i]);
+        if (ret)
+            pr_err("ksu: branch site exit restore failed at %pS: %d", ksu_sites[i].fn_addr, ret);
+    }
+    ksu_site_count = 0;
     if (ksu_stub_page) {
         set_memory_nx((unsigned long)ksu_stub_page, 1);
         ksu_exec_free(ksu_stub_page);
         ksu_stub_page = NULL;
         ksu_stub_next = 0;
     }
+    mutex_unlock(&ksu_site_lock);
 }
 
 void *ksu_rkp_get_stub(void *fn)

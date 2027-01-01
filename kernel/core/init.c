@@ -146,6 +146,7 @@ int __init kernelsu_init(void)
     if (ret) {
         ksu_put_cred(ksu_cred);
         ksu_cred = NULL;
+        exit_jailbreak();
         return ret;
     }
 
@@ -248,8 +249,8 @@ void __exit kernelsu_exit(void)
     ksu_feature_exit();
     ksu_module_blacklist_exit();
 
-    exit_jailbreak();
     ksu_put_cred(ksu_cred);
+    exit_jailbreak();
 }
 
 #if NEED_OWN_STACKPROTECTOR

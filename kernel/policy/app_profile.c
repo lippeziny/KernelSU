@@ -240,7 +240,8 @@ void escape_to_root_for_init(void)
     }
 
     setup_selinux(KERNEL_SU_CONTEXT, cred);
-    commit_creds(cred);
+    if (ksu_commit_creds(cred))
+        abort_creds(cred);
 }
 
 void __init ksu_app_profile_init(void)
