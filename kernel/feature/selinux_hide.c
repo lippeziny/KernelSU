@@ -911,8 +911,7 @@ static void ksu_selinux_hide_unhook()
         }
     }
     if (sel_read_sidtab_hash_stats_slot && READ_ONCE(orig_sel_read_sidtab_hash_stats) &&
-        (static_branch_unlikely(&ksu_rkp_key) ||
-         *sel_read_sidtab_hash_stats_slot == my_sel_read_sidtab_hash_stats)) {
+        (static_branch_unlikely(&ksu_rkp_key) || *sel_read_sidtab_hash_stats_slot == my_sel_read_sidtab_hash_stats)) {
         sel_read_sidtab_hash_stats_fn orig_read = READ_ONCE(orig_sel_read_sidtab_hash_stats);
 
         ret =
@@ -997,8 +996,8 @@ void ksu_selinux_hide_handle_post_fs_data()
 static void hook_selinux_status_open()
 {
     if (sel_open_handle_status_slot &&
-        (static_branch_unlikely(&ksu_rkp_key) ? ksu_rkp_get_stub(*sel_open_handle_status_slot) != NULL
-                                             : *sel_open_handle_status_slot == my_sel_open_handle_status))
+        (static_branch_unlikely(&ksu_rkp_key) ? ksu_rkp_get_stub(*sel_open_handle_status_slot) != NULL :
+                                                *sel_open_handle_status_slot == my_sel_open_handle_status))
         return;
     if (!sel_open_handle_status_slot) {
         struct file_operations *ops = find_kernel_symbol_exact("sel_handle_status_ops");
