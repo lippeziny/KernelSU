@@ -382,10 +382,9 @@ abort_change:
     return error;
 
 call_orig:
-    {
-        setprocattr_fn orig = READ_ONCE(callthru_setprocattr);
-        return orig ? orig(name, value, size) : -EIO;
-    }
+    if (!READ_ONCE(callthru_setprocattr))
+        return -EIO;
+    return callthru_setprocattr(name, value, size);
 }
 
 static int (*inode_doinit_with_dentry_fn)(struct inode *inode, struct dentry *dentry);
